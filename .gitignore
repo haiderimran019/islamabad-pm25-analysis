@@ -1,0 +1,23 @@
+# Secrets
+.env
+
+# Python virtual environment
+.venv/
+
+# Raw downloaded data (re-create with src/download_hours.py)
+data/raw/
+
+# Local databases
+*.db
+
+# Intermediate files for the PDF build
+reports/pdf_build/
+
+# Editor settings
+.vscode/
+.idea/
+
+# Python / OS clutter
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
