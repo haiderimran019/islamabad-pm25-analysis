@@ -56,7 +56,7 @@ footer{color:var(--ink2);font-size:14px;margin-top:24px}
 const D=/*DATA*/null;
 const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id),MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const el=(p,t,a={},txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.append(e);return e};
-const svg=(id,w,h,label)=>{const box=$(id);box.replaceChildren();const s=el(box,"svg",{viewBox:`0 0 ${w} ${h}`,width:"100%",role:"img","aria-label":label});s.style.minWidth=Math.min(w,id==="cal"||id==="fc"?760:320)+"px";return s};
+const svg=(id,w,h,label)=>{const box=$(id);box.replaceChildren();const s=el(box,"svg",{viewBox:`0 0 ${w} ${h}`,width:"100%",role:"img","aria-label":label});s.style.minWidth=Math.min(w,id==="cal"||id==="fc"?760:270)+"px";return s};
 const tip=$("tip"),show=(e,t)=>{tip.textContent=t;tip.style.opacity=1;const r=tip.getBoundingClientRect();tip.style.left=Math.min(e.clientX+14,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,e.clientY-r.height-12)+"px"},hide=()=>tip.style.opacity=0;
 const hover=(n,t)=>{n.addEventListener("pointermove",e=>show(e,t));n.addEventListener("pointerleave",hide)};
 const CUT=[15,35,55,75,110,150],q=v=>`var(--q${CUT.filter(c=>v>c).length})`,pct=x=>(x*100).toFixed(0)+"%",utc=s=>Date.parse(s+"T00:00Z"),DAY=864e5;
