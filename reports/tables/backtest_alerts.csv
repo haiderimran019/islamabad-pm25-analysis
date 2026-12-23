@@ -1,0 +1,4 @@
+rule,days_over_150,caught,hit_rate,false_alarms,precision
+today > 150 (persistence),55,40,0.727,16,0.714
+ridge_weather forecast > 150,55,24,0.436,6,0.8
+alert model (threshold from past data),55,44,0.8,40,0.524
