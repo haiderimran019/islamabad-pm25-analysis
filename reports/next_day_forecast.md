@@ -3,6 +3,8 @@
 **Data:** the same cleaned hourly series as `when_worst.md` (US Embassy monitor, May 2019 to Feb 2026).
 Produced by `src/predict_next_day.py`; tables are `reports/tables/forecast_*.csv`.
 
+> **Update:** weather has since been added and tested over 19 quarters. See [forecast_with_weather.md](forecast_with_weather.md).
+
 ## Short answer
 
 **Yes, roughly, but almost entirely because tomorrow usually looks like today.**

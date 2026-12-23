@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Islamabad PM2.5 dashboard</title>
+<meta name="description" content="Seven years of hourly PM2.5 in Islamabad, and a next-day forecast tested quarter by quarter.">
+<style>
+:root{color-scheme:light;--bg:#f7f7f5;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--band:#257de026;--empty:#efefef;
+--q0:#cce3fd;--q1:#9dc8f7;--q2:#6aabf1;--q3:#338ced;--q4:#2370cd;--q5:#1757ac;--q6:#0e3d7e}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#2c2c2c;--axis:#4a4a4a;--s1:#338ced;--s2:#e76624;--s3:#00a888;--band:#338ced33;--empty:#262626;
+--q0:#0e3d7e;--q1:#1757ac;--q2:#2370cd;--q3:#338ced;--q4:#6aabf1;--q5:#9dc8f7;--q6:#cce3fd}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:40px 16px 64px}h1{font-size:clamp(26px,4.5vw,38px);line-height:1.15;margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:20px;line-height:1.3;margin:0 0 4px}p{margin:0 0 12px;max-width:70ch}.sub{color:var(--ink2);font-size:14.5px}a{color:var(--s1)}
+section{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:22px;margin-top:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:24px}
+.kpi{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:16px 18px}.kpi b{display:block;font-size:30px;line-height:1.15;letter-spacing:-.02em}.kpi span{color:var(--ink2);font-size:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}.row section{min-width:0}@media(max-width:820px){.row{grid-template-columns:1fr;gap:0}}
+.plot{overflow-x:auto;margin-top:10px}svg{display:block;font:12px system-ui,-apple-system,"Segoe UI",sans-serif}svg text{fill:var(--ink2)}svg .strong{fill:var(--ink)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0;font-size:14px}select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);margin-top:8px}.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.legend i.sq{width:12px;height:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:500}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--ink2)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:8px;opacity:0;z-index:9;max-width:240px;white-space:pre-line}
+footer{color:var(--ink2);font-size:14px;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+<h1>Islamabad's air is worst in winter, and tomorrow's weather forecast helps predict it</h1>
+<p class="sub">Hourly PM2.5 from the city's one reference monitor, May 2019 to February 2026, joined with airport weather and archived weather forecasts. <a href="https://github.com/haiderimran019/islamabad-pm25-analysis">Code, SQL and method</a></p>
+<div class="kpis" id="kpis"></div>
+
+<section><h2>Every day since 2019</h2><p class="sub">Daily mean PM2.5, µg/m³. Each column is one week, Monday at the top. Blank cells are days with fewer than 18 hours of data.</p>
+<div class="plot" id="cal"></div><div class="legend" id="callegend"></div></section>
+
+<section><h2>Next-day forecast against what happened</h2><p class="sub">Each forecast comes from a model trained only on earlier quarters. The shaded band should contain the real value 80% of the time.</p>
+<div class="controls"><label for="season">Winter</label><select id="season"></select></div>
+<div class="legend"><span><i style="background:var(--ink)"></i>Actual</span><span><i style="background:var(--s1)"></i>Forecast with airport weather</span><span><i class="sq" style="background:var(--band)"></i>80% interval</span></div>
+<div class="plot" id="fc"></div></section>
+
+<div class="row">
+<section><h2>What each source of information adds</h2><p class="sub">Error reduction against "tomorrow will be like today", <span id="gfsdays"></span> days when every model can run. Lines are 95% intervals.</p><div class="plot" id="gain"></div>
+<details><summary>Show as a table</summary><div id="gaintable"></div></details></section>
+<section><h2>Windy winter days are cleaner</h2><p class="sub">Mean PM2.5 on Nov–Feb days, grouped by airport wind speed.</p><div class="plot" id="wind"></div></section>
+</div>
+
+<div class="row">
+<section><h2>Worst hours by month</h2><p class="sub">Average PM2.5 by local hour. Winter evenings stand out.</p><div class="plot" id="hours"></div></section>
+<section><h2>Warning about days above 150</h2><p class="sub">Catching more bad days costs more false alarms. The model below is a real choice, not a free win.</p><div id="alerts"></div></section>
+</div>
+<footer>One monitor in the Diplomatic Enclave, so other parts of the city may differ. The airport is about 27 km away. Data: OpenAQ (US State Department monitor), Iowa Environmental Mesonet (METAR), Open-Meteo (GFS). Built by <a href="https://github.com/haiderimran019">Haider Imran</a>.</footer>
+</main><div id="tip" role="status"></div>
+<script>
+const D=/*DATA*/null;
+const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id),MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+const el=(p,t,a={},txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.append(e);return e};
+const svg=(id,w,h,label)=>{const box=$(id);box.replaceChildren();const s=el(box,"svg",{viewBox:`0 0 ${w} ${h}`,width:"100%",role:"img","aria-label":label});s.style.minWidth=Math.min(w,id==="cal"||id==="fc"?760:320)+"px";return s};
+const tip=$("tip"),show=(e,t)=>{tip.textContent=t;tip.style.opacity=1;const r=tip.getBoundingClientRect();tip.style.left=Math.min(e.clientX+14,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,e.clientY-r.height-12)+"px"},hide=()=>tip.style.opacity=0;
+const hover=(n,t)=>{n.addEventListener("pointermove",e=>show(e,t));n.addEventListener("pointerleave",hide)};
+const CUT=[15,35,55,75,110,150],q=v=>`var(--q${CUT.filter(c=>v>c).length})`,pct=x=>(x*100).toFixed(0)+"%",utc=s=>Date.parse(s+"T00:00Z"),DAY=864e5;
+
+const S=(w,s,m)=>D.scores.find(r=>r.window===w&&r.subset===s&&r.model===m),vals=D.daily.map(d=>d[1]);
+const gfs=S("GFS period","all days","ridge_gfs"),al=D.alerts[2];
+[[pct(vals.filter(v=>v>15).length/vals.length),"of days above the WHO daily guideline of 15 µg/m³"],
+ [vals.filter(v=>v>150).length,"days above 150 µg/m³, all between November and January"],
+ [pct(gfs.gain_vs_persistence),"less forecast error than “same as today” once the weather forecast is added"],
+ [D.nHours.toLocaleString("en"),"hourly readings after quality checks"]].forEach(([b,s])=>{const k=document.createElement("div");k.className="kpi";const x=document.createElement("b");x.textContent=b;const y=document.createElement("span");y.textContent=s;k.append(x,y);$("kpis").append(k)});
+
+{ // calendar: 7 weekday rows inside each year band
+ const years=[...new Set(D.daily.map(d=>+d[0].slice(0,4)))],c=15,W=46+54*c+4,bh=7*8+10,s=svg("cal",W,18+years.length*bh,"Calendar heatmap of daily PM2.5 by year"),map=new Map(D.daily);
+ MON.forEach((m,i)=>el(s,"text",{x:46+(i*30.44+4)/7*c,y:11},m));
+ years.forEach((y,yi)=>{const y0=18+yi*bh,first=Date.UTC(y,0,1),off=(new Date(first).getUTCDay()+6)%7;el(s,"text",{x:0,y:y0+32,class:"strong"},y);
+  for(let t=first;new Date(t).getUTCFullYear()===y;t+=DAY){const i=(t-first)/DAY+off,k=new Date(t).toISOString().slice(0,10),v=map.get(k);
+   if(v==null)continue;const r=el(s,"rect",{x:46+Math.floor(i/7)*c,y:y0+(i%7)*8,width:c-2,height:7,rx:1.5,fill:q(v)});hover(r,`${k}\n${v} µg/m³`)}});
+ const names=["≤15","15–35","35–55","55–75","75–110","110–150",">150"];names.forEach((n,i)=>{const sp=document.createElement("span"),b=document.createElement("i");b.className="sq";b.style.background=`var(--q${i})`;sp.append(b,n);$("callegend").append(sp)});
+}
+
+const seasons=[...new Set(D.pred.map(p=>{const y=+p[0].slice(0,4),m=+p[0].slice(5,7);return m>=11?y:m<=2?y-1:null}).filter(Boolean))];
+seasons.forEach(y=>$("season").add(new Option(`${y}–${String(y+1).slice(2)}`,y)));$("season").value=seasons.includes(2024)?2024:seasons.at(-1);
+function forecast(){const y=+$("season").value,a=Date.UTC(y,10,1),b=Date.UTC(y+1,2,1),rows=D.pred.filter(p=>utc(p[0])>=a&&utc(p[0])<b),W=1000,H=320,L=40,R=10,T=12,B=26,s=svg("fc",W,H,`Forecast and actual PM2.5, winter ${y}`);
+ const top=Math.ceil(Math.max(...rows.flatMap(p=>[p[1],p[3],p[6]||0]))/50)*50,X=t=>L+(t-a)/(b-a)*(W-L-R),Y=v=>H-B-v/top*(H-B-T);
+ for(let v=0;v<=top;v+=50){el(s,"line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:v?"var(--grid)":"var(--axis)"});el(s,"text",{x:L-8,y:Y(v)+4,"text-anchor":"end"},v)}
+ [10,11,12,13].forEach(m=>{const t=Date.UTC(y,m,1);el(s,"text",{x:X(t)+2,y:H-8},MON[m%12])});
+ const runs=[];rows.forEach(p=>{const r=runs.at(-1);r&&utc(p[0])-utc(r.at(-1)[0])===DAY?r.push(p):runs.push([p])});
+ const path=(r,i)=>r.map((p,k)=>(k?"L":"M")+X(utc(p[0])).toFixed(1)+" "+Y(p[i]).toFixed(1)).join("");
+ runs.forEach(r=>{const z=r.filter(p=>p[5]!=null);if(z.length>1)el(s,"path",{d:path(z,6)+z.slice().reverse().map(p=>"L"+X(utc(p[0])).toFixed(1)+" "+Y(p[5]).toFixed(1)).join("")+"Z",fill:"var(--band)"})});
+ runs.forEach(r=>{for(const[i,c]of[[3,"var(--s1)"],[1,"var(--ink)"]])r.length>1?el(s,"path",{d:path(r,i),fill:"none",stroke:c,"stroke-width":2,"stroke-linejoin":"round"}):el(s,"circle",{cx:X(utc(r[0][0])),cy:Y(r[0][i]),r:2.5,fill:c})});
+ const x=el(s,"line",{y1:T,y2:H-B,stroke:"var(--axis)",opacity:0}),o=el(s,"rect",{x:L,y:T,width:W-L-R,height:H-T-B,fill:"transparent"});
+ o.addEventListener("pointermove",e=>{const r=s.getBoundingClientRect(),t=a+((e.clientX-r.left)/r.width*W-L)/(W-L-R)*(b-a);let n=rows[0];rows.forEach(p=>{if(Math.abs(utc(p[0])-t)<Math.abs(utc(n[0])-t))n=p});x.setAttribute("x1",X(utc(n[0])));x.setAttribute("x2",X(utc(n[0])));x.setAttribute("opacity",1);show(e,`${n[0]}\nActual ${n[1]}\nForecast ${n[3]}`+(n[5]!=null?`\n80% interval ${n[5]}–${n[6]}`:"")+(n[4]!=null?`\nWith GFS ${n[4]}`:""))});
+ o.addEventListener("pointerleave",()=>{hide();x.setAttribute("opacity",0)})}
+$("season").addEventListener("change",forecast);forecast();
+
+{ const names={ridge_pm:"PM2.5 history only",ridge_weather:"+ airport weather",ridge_gfs:"+ weather forecast (GFS)",ridge_ceiling:"Ceiling: real weather"},rows=Object.keys(names).map(m=>S("GFS period","all days",m));
+ $("gfsdays").textContent=rows[0].days;const W=480,H=200,L=168,s=svg("gain",W,H,"Error reduction by model with 95 percent intervals"),X=v=>L+v/.32*(W-L-46);
+ [0,.1,.2,.3].forEach(v=>{el(s,"line",{x1:X(v),x2:X(v),y1:6,y2:H-24,stroke:v?"var(--grid)":"var(--axis)"});el(s,"text",{x:X(v),y:H-8,"text-anchor":"middle"},pct(v))});
+ rows.forEach((r,i)=>{const y=28+i*40,c=i===3?"var(--ink2)":"var(--s1)";el(s,"text",{x:L-10,y:y+4,"text-anchor":"end",class:"strong"},names[r.model]);el(s,"line",{x1:X(r.gain_lo95),x2:X(r.gain_hi95),y1:y,y2:y,stroke:c,"stroke-width":2});el(s,"circle",{cx:X(r.gain_vs_persistence),cy:y,r:5.5,fill:c});el(s,"text",{x:X(r.gain_hi95)+6,y:y+4,class:"strong"},(r.gain_vs_persistence*100).toFixed(1)+"%");
+  hover(el(s,"rect",{x:0,y:y-18,width:W,height:36,fill:"transparent"}),`${names[r.model]}\nMAE ${r.MAE.toFixed(2)} µg/m³\n95% interval ${pct(r.gain_lo95)} to ${pct(r.gain_hi95)}`)});
+ table("gaintable",["Model","MAE","Gain","95% interval"],rows.map(r=>[names[r.model],r.MAE.toFixed(2),(r.gain_vs_persistence*100).toFixed(1)+"%",`${pct(r.gain_lo95)} to ${pct(r.gain_hi95)}`]))}
+function table(id,head,rows){const t=document.createElement("table"),h=t.createTHead().insertRow();head.forEach(x=>{const c=document.createElement("th");c.textContent=x;h.append(c)});const b=t.createTBody();rows.forEach(r=>{const tr=b.insertRow();r.forEach(x=>tr.insertCell().textContent=x)});$(id).append(t)}
+
+{ const W=480,H=230,s=svg("wind",W,H,"Mean winter PM2.5 by wind speed quartile"),Y=v=>H-44-v/120*(H-64),n=["Calmest quarter","Second","Third","Windiest quarter"];
+ [0,40,80,120].forEach(v=>{el(s,"line",{x1:34,x2:W,y1:Y(v),y2:Y(v),stroke:v?"var(--grid)":"var(--axis)"});el(s,"text",{x:26,y:Y(v)+4,"text-anchor":"end"},v)});
+ D.wind.forEach((r,i)=>{const x=62+i*108,y=Y(r.mean_pm25),h=Y(0)-y;el(s,"path",{d:`M${x} ${y+h}V${y+4}q0-4 4-4h52q4 0 4 4V${y+h}z`,fill:"var(--s1)"});el(s,"text",{x:x+30,y:y-7,"text-anchor":"middle",class:"strong"},r.mean_pm25.toFixed(0));el(s,"text",{x:x+30,y:H-26,"text-anchor":"middle"},n[i]);el(s,"text",{x:x+30,y:H-10,"text-anchor":"middle"},`${r.wind_from.toFixed(1)}–${r.wind_to.toFixed(1)} m/s`);
+  hover(el(s,"rect",{x:x-20,y:0,width:100,height:H,fill:"transparent"}),`${n[i]}, ${r.days} days\nMean ${r.mean_pm25} µg/m³\n${r.pct_days_over_150}% of days above 150`)})}
+
+{ const W=480,H=262,s=svg("hours",W,H,"Heatmap of PM2.5 by month and hour"),cw=18,ch=19;MON.forEach((m,i)=>el(s,"text",{x:0,y:14+i*ch},m));[0,6,12,18].forEach(h=>el(s,"text",{x:36+h*cw,y:H-8},String(h).padStart(2,"0")+":00"));
+ D.hours.forEach(([m,h,v])=>hover(el(s,"rect",{x:36+h*cw,y:(m-1)*ch+1,width:cw-2,height:ch-2,rx:2,fill:q(v)}),`${MON[m-1]}, ${String(h).padStart(2,"0")}:00\n${v} µg/m³`))}
+
+table("alerts",["Rule","Caught","False alarms","Precision"],D.alerts.map((r,i)=>[["Today is above 150","Forecast is above 150","Alert model"][i],`${r.caught} of ${r.days_over_150}`,r.false_alarms,pct(r.precision)]));
+</script>
+</body>
+</html>
