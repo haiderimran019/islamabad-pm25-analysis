@@ -12,13 +12,14 @@ Rules
                   equal weight per year (so well-covered years don't dominate).
   * Thresholds  = 15 µg/m³ (WHO 2021 24-hour guideline) and 35 µg/m³
                   (US EPA 24-hour standard), plus 75 and 150 for "very high" days.
-Usage: .venv/bin/python src/analysis_when_worst.py
+Usage: uv run src/analysis_when_worst.py
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
@@ -87,7 +88,7 @@ def main() -> None:
     mon["median_daily"] = d.groupby("month")["mean"].median()
     mon["good_days"] = d.groupby("month").size()
     for t in THRESHOLDS:
-        mon[f"pct_days_over_{t}"] = d.groupby("month")["mean"].apply(lambda s: (s > t).mean() * 100)
+        mon[f"pct_days_over_{t}"] = d.groupby("month")["mean"].apply(lambda s, t=t: (s > t).mean() * 100)
     mon.index = [MONTHS[i - 1] for i in mon.index]
     mon.round(1).to_csv(TAB / "by_month.csv")
     print("\n1) BY CALENDAR MONTH (µg/m³; mean = average of yearly monthly means)")

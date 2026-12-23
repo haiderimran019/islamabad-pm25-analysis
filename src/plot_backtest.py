@@ -2,7 +2,7 @@
 
 Input : reports/tables/backtest_*.csv, data/warehouse.duckdb
 Output: reports/figures/06_weather_gain.png, 07_winter_wind.png
-Usage : .venv/bin/python src/plot_backtest.py
+Usage : uv run src/plot_backtest.py
 """
 from __future__ import annotations
 

@@ -53,7 +53,8 @@ from −12 to +12 hours, and the correlation was computed at each shift.
 
 The best fit is −1 h, almost tied with 0 h, so a 5-hour or 12-hour clock error is
 ruled out. The 1-hour difference may be a difference in hour labelling (hour-start vs
-hour-end) between the networks (not verified); at most it moves "4 am" to "3 am".
+hour-end) between the networks; at most it moves "4 am" to "3 am". (Added 2026-12-23: OpenAQ's archive files for
+these sensors run from 01:00 to 00:00, so their stamps mark the end of the hour, which fits this explanation.)
 A second low-cost sensor, 4515644 (AirGradient, F-7; sensor 13137731), fit best at
 −12 h but only weakly (r ≤ 0.44), so it is not reliable for timing; it may have its own clock
 problem (not verified).

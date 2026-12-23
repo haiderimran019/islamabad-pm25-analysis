@@ -12,7 +12,7 @@ Two free sources, neither needs a key:
 Output: data/raw/weather/opis_<year>.csv, data/raw/weather/gfs_day1_<year>.json   (git-ignored)
         data/processed/weather_opis_hourly.parquet
         data/processed/gfs_day1_hourly.parquet
-Usage : .venv/bin/python src/download_weather.py [--refresh]
+Usage : uv run src/download_weather.py [--refresh]
 """
 from __future__ import annotations
 

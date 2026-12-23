@@ -18,7 +18,7 @@ prediction intervals built from past out-of-sample errors.
 
 Input : data/warehouse.duckdb (mart.forecast_features)
 Output: reports/tables/backtest_*.csv
-Usage : .venv/bin/python src/backtest_weather.py
+Usage : uv run src/backtest_weather.py
 """
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ class LogRidge:
         self.cols = cols
         self.model = make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=1.0))
 
-    def fit(self, df: pd.DataFrame) -> "LogRidge":
+    def fit(self, df: pd.DataFrame) -> LogRidge:
         X, y = design(df, self.cols), np.log1p(df["target"])
         self.model.fit(X, y)
         self.smear = float(np.mean(np.exp(y - self.model.predict(X))))

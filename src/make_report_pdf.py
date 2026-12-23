@@ -5,7 +5,7 @@ or recomputed from data/processed with the same rules as analysis_when_worst.py.
 Pages are laid out in HTML/CSS and printed to PDF with headless Google Chrome.
 
 Output: reports/Islamabad_PM25_Report.pdf
-Usage : .venv/bin/python src/make_report_pdf.py
+Usage : uv run src/make_report_pdf.py
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from datetime import date
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
@@ -110,7 +111,7 @@ def chart_winters(w: pd.DataFrame) -> str:
     partial = w["good_days"] < 100
     colors = [matplotlib.colors.to_rgba(ORANGE, 0.45) if p else ORANGE for p in partial]
     ax.bar(range(len(w)), w["mean"], width=0.64, color=colors, edgecolor="white", linewidth=2, zorder=2)
-    for i, (v, p) in enumerate(zip(w["mean"], partial)):
+    for i, v in enumerate(w["mean"]):
         ax.text(i, v + 2, f"{v:.0f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold", color=INK)
     ax.set_xticks(range(len(w)), [s.replace("-", "–\n") for s in w.index], fontsize=7.5)
     ax.set_ylim(0, 125)

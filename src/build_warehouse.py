@@ -6,7 +6,7 @@
   sql/tests/*.sql      each returns offending rows; any row fails the build
 
 Output: data/warehouse.duckdb  (git-ignored, rebuilt in about a second)
-Usage : .venv/bin/python src/build_warehouse.py
+Usage : uv run src/build_warehouse.py
 """
 from __future__ import annotations
 

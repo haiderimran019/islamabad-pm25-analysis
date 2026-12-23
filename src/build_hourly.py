@@ -19,7 +19,7 @@ Merge and quality rules:
 Output: data/processed/pm25_8634_hourly.parquet
         data/processed/good_days_per_month.csv
         data/processed/duplicate_conflicts.csv (only if there are any)
-Usage:  .venv/bin/python src/build_hourly.py
+Usage:  uv run src/build_hourly.py
 """
 from __future__ import annotations
 

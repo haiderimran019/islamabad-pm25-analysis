@@ -1,0 +1,15 @@
+gap_days,subset,days,mae_model,mae_same_as_last_reading,mae_month_average,bias,better_baseline,gain,gain_lo95,gain_hi95,interval_covered
+1,all days,290,7.929,8.884,14.87,-0.734,same_as_last_reading,0.108,0.043,0.17,0.866
+1,winter,61,11.121,11.974,24.447,-1.306,same_as_last_reading,0.071,-0.045,0.143,0.934
+2,all days,290,10.075,11.986,14.87,-0.485,same_as_last_reading,0.159,0.1,0.22,0.862
+2,winter,61,14.954,17.884,24.447,-1.109,same_as_last_reading,0.164,0.092,0.237,0.918
+3,all days,290,11.156,13.983,14.87,-0.669,same_as_last_reading,0.202,0.137,0.271,0.859
+3,winter,61,17.202,22.94,24.447,-2.539,same_as_last_reading,0.25,0.148,0.399,0.885
+4,all days,290,11.899,14.912,14.87,-0.768,month_average,0.2,0.08,0.294,0.848
+4,winter,61,18.929,25.631,24.447,-3.63,month_average,0.226,-0.049,0.343,0.885
+5,all days,290,12.422,16.128,14.87,-1.024,month_average,0.165,0.04,0.261,0.855
+5,winter,61,20.063,27.832,24.447,-4.981,month_average,0.179,-0.039,0.275,0.934
+6,all days,290,12.727,17.368,14.87,-1.073,month_average,0.144,0.013,0.244,0.824
+6,winter,61,20.807,30.687,24.447,-5.741,month_average,0.149,-0.038,0.228,0.885
+7,all days,290,12.749,18.1,14.87,-0.931,month_average,0.143,0.007,0.244,0.821
+7,winter,61,20.874,33.045,24.447,-5.094,month_average,0.146,-0.013,0.211,0.869

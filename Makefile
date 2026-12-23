@@ -1,9 +1,9 @@
-PY = .venv/bin/python
+PY = uv run
 
-.PHONY: setup all warehouse analysis forecast dashboard test download
-setup:            ## create the virtual environment
-	python3.12 -m venv .venv && .venv/bin/pip install -q -r requirements.txt
-all: warehouse analysis forecast dashboard test   ## everything that needs no API key
+.PHONY: setup live replay all warehouse analysis forecast dashboard test download
+setup:            ## install the locked dependencies
+	uv sync
+all: warehouse analysis forecast replay dashboard test   ## everything that needs no API key
 warehouse:        ## DuckDB star schema + data tests
 	$(PY) src/build_warehouse.py
 analysis:         ## when is it worst?
@@ -15,8 +15,12 @@ forecast: warehouse   ## Part B single split, Part C rolling backtest with weath
 dashboard:        ## site/index.html
 	$(PY) src/build_dashboard.py
 test:
-	$(PY) -m pytest -q tests
+	$(PY) pytest -q
 download:         ## re-download raw data (OpenAQ needs a key in .env, weather does not)
 	$(PY) src/download_hours.py
 	$(PY) src/build_hourly.py
 	$(PY) src/download_weather.py
+live:             ## load new sensor files and issue tomorrow's forecast (no key needed)
+	$(PY) src/live.py update
+replay:           ## score the live model on every day since the monitor stopped
+	$(PY) src/live.py replay
