@@ -7,8 +7,10 @@
 # Raw downloaded data (re-create with src/download_hours.py)
 data/raw/
 
-# Local databases
+# Local databases (rebuild with src/build_warehouse.py)
 *.db
+*.duckdb
+*.duckdb.wal
 
 # Intermediate files for the PDF build
 reports/pdf_build/
