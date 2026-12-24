@@ -1,0 +1,2 @@
+issued_at_utc,target_day,last_data_day,gap_days,forecast,lo80,hi80,same_as_last_reading,month_average
+2026-12-24T04:44Z,2026-12-25,2026-12-20,5,78.4,48.5,116.3,142.4,108.6
