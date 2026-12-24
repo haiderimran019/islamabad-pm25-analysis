@@ -8,7 +8,7 @@ Requests go one local calendar year at a time (Asia/Karachi, UTC+5), paged
 1000 rows at a time. Pages already on disk are skipped, so a re-run resumes.
 
 Output: data/raw/openaq/sensor=<id>/year=<YYYY>/page_<NNN>.json.gz
-Usage:  .venv/bin/python src/download_hours.py
+Usage:  uv run src/download_hours.py
 """
 from __future__ import annotations
 

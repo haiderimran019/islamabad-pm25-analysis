@@ -2,12 +2,15 @@
 
 [![CI](https://github.com/haiderimran019/islamabad-pm25-analysis/actions/workflows/ci.yml/badge.svg)](https://github.com/haiderimran019/islamabad-pm25-analysis/actions/workflows/ci.yml)
 
-Seven years of hourly PM2.5 readings from Islamabad's only reference-grade monitor (the US Embassy
-monitor, via [OpenAQ](https://openaq.org)), joined with airport weather and archived weather
-forecasts. The pipeline cleans three sources, models them in a tested DuckDB warehouse, and scores a
-next-day forecast the way it would really be used: one quarter at a time, on data it has never seen.
+**A pipeline that issues a PM2.5 forecast for Islamabad every evening and keeps a public record of how
+wrong it was.** It was built on seven years of hourly readings from the city's only reference-grade monitor
+(the US Embassy monitor, via [OpenAQ](https://openaq.org)), joined with airport weather and archived
+weather forecasts in a tested DuckDB warehouse.
 
-**[Interactive dashboard](https://haiderimran019.github.io/islamabad-pm25-analysis/)** · [Forecast with weather](reports/forecast_with_weather.md) · [5-page report (PDF)](reports/Islamabad_PM25_Report.pdf)
+That monitor went silent in February 2026. Five low-cost sensors, each calibrated against it while both were
+running, now carry the forecast. No API key or server is needed: GitHub Actions runs it once a day.
+
+**[See tomorrow's forecast](https://haiderimran019.github.io/islamabad-pm25-analysis/)** · [Forecast with weather](reports/forecast_with_weather.md) · [5-page report (PDF)](reports/Islamabad_PM25_Report.pdf)
 
 ![Error reduction by model: PM2.5 history only 11.6%, plus airport weather 13.8%, plus a weather forecast for tomorrow 17.4%, ceiling 20.9%](reports/figures/06_weather_gain.png)
 
@@ -23,6 +26,7 @@ next-day forecast the way it would really be used: one quarter at a time, on dat
 | How often unsafe | **97%** of days exceed the WHO 24-h guideline (15 µg/m³); 62% exceed 35 |
 | Very bad days (>150) | 60 days, **all in Nov–Jan**; the worst was 15 Jan 2024 (256 µg/m³) |
 | Next-day forecast | **17% less error** than "tomorrow = today" with a weather forecast (95% interval 12–23%), against 12% from PM2.5 history alone |
+| Does it hold on new data? | On **290 days after the monitor stopped**, the forecast had 11% less error than "tomorrow = today" (4–17%). With readings five days old, as they usually are, it beat the monthly average by 17% (4–26%) |
 | Wind | On the calmest quarter of winter days PM2.5 averages 102 µg/m³ and 13% of days pass 150. On the windiest quarter it's 77 and 3% |
 | Warning about >150 days | An alert model catches 44 of 55, against 40 for "same as today", but raises 40 false alarms instead of 16 |
 
@@ -58,16 +62,59 @@ docs/       station survey, download plan, data problems found
 
 ---
 
+## The daily forecast
+
+```mermaid
+flowchart LR
+  S[OpenAQ public archive<br>5 low-cost sensors] --> U[Load new files<br>re-read the last 7 days]
+  U --> K[Calibrate to the<br>reference monitor]
+  W[GFS weather forecast<br>for tomorrow] --> F
+  K --> F[Forecast tomorrow<br>with an 80% interval]
+  F --> L[(live branch<br>readings + forecast log)]
+  L --> P[Dashboard with<br>track record]
+```
+
+| Problem | What the pipeline does |
+|---|---|
+| Files arrive late or change | Re-reads the last 7 days and replaces them. Running it twice changes nothing |
+| Low-cost sensors read low | One calibration line per sensor, fitted on 33 to 230 shared days. The median of at least two sensors is used |
+| The archive runs about 4 days behind | The model is fitted for the exact gap between the newest reading and tomorrow |
+| Data gets too old | Past 7 days it refuses to forecast and the job fails |
+| Track records can be tidied up later | Each forecast is written once, before the day, and never edited |
+
+**Does it work on days it never saw?** The model is trained on the reference monitor only, then replayed on the
+290 days since. Error is mean absolute error in µg/m³:
+
+| Newest reading | Model | Month average | Same as last reading | Gain over the better one |
+|---|---|---|---|---|
+| 1 day before | **7.9** | 14.9 | 8.9 | 11% (4 to 17) |
+| 3 days before | **11.2** | 14.9 | 14.0 | 20% (14 to 27) |
+| 5 days before (usual) | **12.4** | 14.9 | 16.1 | 17% (4 to 26) |
+| 7 days before | **12.7** | 14.9 | 18.1 | 14% (1 to 24) |
+
+Two cautions. On winter days alone (61 so far) the gain at five days is 18%, but its interval includes zero. And the
+"actual" values here are calibrated sensors, not the reference monitor: on weeks left out of the fit they
+missed it by 15 µg/m³ on average, on days averaging 101.
+
+Code: [`src/live.py`](src/live.py) · [workflow](.github/workflows/daily.yml) · [scores](reports/tables/live_replay_scores.csv)
+
+---
+
 ## Run it
 
-Python 3.12. The processed data is included, so no API key is needed.
+You need [uv](https://docs.astral.sh/uv/). The processed data is included, so no API key is needed.
 
 ```bash
-make setup
+uv sync
 ```
 ```bash
 make all
 ```
+```bash
+make live
+```
+
+`make live` loads the newest readings and prints a forecast for tomorrow.
 
 `make all` builds the warehouse, runs the data tests, re-runs both forecasts, redraws the charts and
 the dashboard, and finishes with the unit tests. CI rebuilds the warehouse, runs both sets of tests and
@@ -75,7 +122,7 @@ re-runs the backtest on every pull request.
 
 To rebuild from raw data, put a free [OpenAQ key](https://explore.openaq.org/register) in `.env` as
 `OPENAQ_API_KEY=your-key` and run `make download` first. The weather sources need no key. The PDF
-report is separate: `.venv/bin/python src/make_report_pdf.py` (needs Google Chrome).
+report is separate: `uv run src/make_report_pdf.py` (needs Google Chrome).
 
 ---
 
@@ -177,6 +224,7 @@ The regression is slightly more accurate on average but under-forecasts extremes
 
 ## Limitations
 
+- The live forecast rests on low-cost sensors. If they drift, there is no longer a reference monitor to catch it.
 - One monitor (the Diplomatic Enclave); other parts of Islamabad and Rawalpindi may differ.
 - Coverage gaps: Nov 2021, Jan 2022 and Feb 2023 have fewer than 15 good days.
 - January 2024, the worst month on record, comes from the AirNow feed only.
@@ -186,8 +234,7 @@ The regression is slightly more accurate on average but under-forecasts extremes
 
 ## Next steps
 
-- Calibrate a live low-cost sensor (OpenAQ location 6135304, F-7/3; correlation 0.93 with the
-  reference monitor, reading about 21% low) for current conditions.
+- Use the OpenAQ API, which needs a key, to get readings up to the day before. The replay puts the error at 10.1 then, against 12.4 now.
 - Test ECMWF forecasts and mixing height, which may explain winter build-ups better than surface wind.
 
 ---
@@ -198,3 +245,7 @@ Air-quality data: **OpenAQ** ([openaq.org](https://openaq.org)), originally from
 **U.S. Department of State AirNow/StateAir** program. Weather: Iowa Environmental Mesonet
 (airport METAR) and Open-Meteo (NOAA GFS). Please cite OpenAQ and the original
 provider when reusing the data.
+
+## License
+
+Code: [MIT](LICENSE). The data belongs to its providers and keeps their terms.

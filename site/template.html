@@ -23,14 +23,25 @@ section{background:var(--card);border:1px solid var(--grid);border-radius:12px;p
 table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:500}
 details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--ink2)}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:8px;opacity:0;z-index:9;max-width:240px;white-space:pre-line}
+.now{display:grid;grid-template-columns:minmax(230px,1fr) 2.6fr;gap:24px;align-items:center}.now>div{min-width:0}@media(max-width:820px){.now{grid-template-columns:1fr}}
+.big{font-size:46px;line-height:1.1;letter-spacing:-.03em;font-weight:700;margin:6px 0 8px}.big small{font-size:16px;font-weight:400;letter-spacing:0;color:var(--ink2)}
 footer{color:var(--ink2);font-size:14px;margin-top:24px}
 </style>
 </head>
 <body>
 <main>
 <h1>Islamabad's air is worst in winter, and tomorrow's weather forecast helps predict it</h1>
-<p class="sub">Hourly PM2.5 from the city's one reference monitor, May 2019 to February 2026, joined with airport weather and archived weather forecasts. <a href="https://github.com/haiderimran019/islamabad-pm25-analysis">Code, SQL and method</a></p>
+<p class="sub">Hourly PM2.5 from the city's one reference monitor, May 2019 to February 2026, joined with airport weather and archived weather forecasts. Since the monitor went silent, five calibrated low-cost sensors have carried a daily forecast. <a href="https://github.com/haiderimran019/islamabad-pm25-analysis">Code, SQL and method</a></p>
 <div class="kpis" id="kpis"></div>
+
+<section id="now" class="now"><div><h2 id="nowh"></h2><div class="big" id="nowv"></div><p class="sub" id="nowt"></p></div>
+<div><div class="legend"><span><i style="background:var(--ink)"></i>Sensor estimate</span><span><i style="background:var(--s1)"></i>Forecast</span><span><i class="sq" style="background:var(--band)"></i>80% interval</span></div><div class="plot" id="livefc"></div></div></section>
+
+<div class="row">
+<section><h2>Does it work on days it never saw?</h2><p class="sub" id="liven"></p><div class="plot" id="livegap"></div>
+<details><summary>Show as a table</summary><div id="livetable"></div></details></section>
+<section><h2>Forecasts issued so far</h2><p class="sub">Each is written once, the evening before, and never edited. The result is filled in when the sensor files arrive, about four days later.</p><div id="issued"></div></section>
+</div>
 
 <section><h2>Every day since 2019</h2><p class="sub">Daily mean PM2.5, µg/m³. Each column is one week, Monday at the top. Blank cells are days with fewer than 18 hours of data.</p>
 <div class="plot" id="cal"></div><div class="legend" id="callegend"></div></section>
@@ -50,13 +61,13 @@ footer{color:var(--ink2);font-size:14px;margin-top:24px}
 <section><h2>Worst hours by month</h2><p class="sub">Average PM2.5 by local hour. Winter evenings stand out.</p><div class="plot" id="hours"></div></section>
 <section><h2>Warning about days above 150</h2><p class="sub">Catching more bad days costs more false alarms. The model below is a real choice, not a free win.</p><div id="alerts"></div></section>
 </div>
-<footer>One monitor in the Diplomatic Enclave, so other parts of the city may differ. The airport is about 27 km away. Data: OpenAQ (US State Department monitor), Iowa Environmental Mesonet (METAR), Open-Meteo (GFS). Built by <a href="https://github.com/haiderimran019">Haider Imran</a>.</footer>
+<footer>One monitor in the Diplomatic Enclave, so other parts of the city may differ. The airport is about 27 km away. Sensor estimates differ from the reference monitor by about 15 µg/m³ on a winter day averaging 101. Data: OpenAQ (US State Department monitor, AirGradient, Hawanama), Iowa Environmental Mesonet (METAR), Open-Meteo (GFS). Built by <a href="https://github.com/haiderimran019">Haider Imran</a>.</footer>
 </main><div id="tip" role="status"></div>
 <script>
 const D=/*DATA*/null;
 const NS="http://www.w3.org/2000/svg",$=id=>document.getElementById(id),MON="Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const el=(p,t,a={},txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.append(e);return e};
-const svg=(id,w,h,label)=>{const box=$(id);box.replaceChildren();const s=el(box,"svg",{viewBox:`0 0 ${w} ${h}`,width:"100%",role:"img","aria-label":label});s.style.minWidth=Math.min(w,id==="cal"||id==="fc"?760:270)+"px";return s};
+const svg=(id,w,h,label)=>{const box=$(id);box.replaceChildren();const s=el(box,"svg",{viewBox:`0 0 ${w} ${h}`,width:"100%",role:"img","aria-label":label});s.style.minWidth=Math.min(w,id==="cal"||id==="fc"?760:id==="livefc"?520:270)+"px";return s};
 const tip=$("tip"),show=(e,t)=>{tip.textContent=t;tip.style.opacity=1;const r=tip.getBoundingClientRect();tip.style.left=Math.min(e.clientX+14,innerWidth-r.width-8)+"px";tip.style.top=Math.max(8,e.clientY-r.height-12)+"px"},hide=()=>tip.style.opacity=0;
 const hover=(n,t)=>{n.addEventListener("pointermove",e=>show(e,t));n.addEventListener("pointerleave",hide)};
 const CUT=[15,35,55,75,110,150],q=v=>`var(--q${CUT.filter(c=>v>c).length})`,pct=x=>(x*100).toFixed(0)+"%",utc=s=>Date.parse(s+"T00:00Z"),DAY=864e5;
@@ -67,6 +78,38 @@ const gfs=S("GFS period","all days","ridge_gfs"),al=D.alerts[2];
  [vals.filter(v=>v>150).length,"days above 150 µg/m³, all between November and January"],
  [pct(gfs.gain_vs_persistence),"less forecast error than “same as today” once the weather forecast is added"],
  [D.nHours.toLocaleString("en"),"hourly readings after quality checks"]].forEach(([b,s])=>{const k=document.createElement("div");k.className="kpi";const x=document.createElement("b");x.textContent=b;const y=document.createElement("span");y.textContent=s;k.append(x,y);$("kpis").append(k)});
+
+{ // live forecast. Replay = the same model run on past days with data 5 days old; issued = logged in advance.
+ const V=D.live,last=V.issued.at(-1),day=s=>new Date(utc(s)).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}),newest=V.recent.at(-1);
+ const band=v=>v<=15?"Within the WHO daily guideline":v<=35?"Above the WHO guideline of 15":v<=75?"About "+Math.round(v/15)+" times the WHO guideline":v<=150?"Unhealthy: about "+Math.round(v/15)+" times the WHO guideline":"Very unhealthy: "+Math.round(v/15)+" times the WHO guideline";
+ const old=last&&utc(last[0])+DAY<Date.now();
+ if(last){$("nowh").textContent=(old?"Last forecast, for ":"Forecast for ")+day(last[0]);$("nowv").innerHTML=`${Math.round(last[1])} <small>µg/m³ PM2.5</small>`;
+  $("nowt").textContent=`${band(last[1])}. The real value should fall between ${Math.round(last[2])} and ${Math.round(last[3])} about 8 times in 10. Newest sensor reading: ${day(last[5])}.`+(old?" The daily job has not issued a newer one.":"")}
+ else{$("nowh").textContent="Latest sensor estimate, "+day(newest[0]);$("nowv").innerHTML=`${Math.round(newest[1])} <small>µg/m³ PM2.5</small>`;$("nowt").textContent=band(newest[1])+". The daily job has not issued a forecast yet."}
+ const end=utc((last||newest)[0]),a=end-75*DAY,W=700,H=250,L=36,R=10,T=10,B=24,s=svg("livefc",W,H,"Sensor estimates and forecasts, last 75 days"),done=new Set(V.issued.map(p=>p[0]));
+ const act=V.recent.filter(p=>utc(p[0])>=a),fc=[...V.replay.filter(p=>!done.has(p[0])).map(p=>[...p,"replay"]),...V.issued.map(p=>[...p.slice(0,4),"issued"])].filter(p=>utc(p[0])>=a).sort((x,y)=>x[0]<y[0]?-1:1);
+ const top=Math.ceil(Math.max(...act.map(p=>p[1]),...fc.map(p=>p[3]))/50)*50,X=t=>L+(t-a)/(end-a)*(W-L-R),Y=v=>H-B-v/top*(H-B-T),at=(p,i)=>X(utc(p[0])).toFixed(1)+" "+Y(p[i]).toFixed(1);
+ for(let v=0;v<=top;v+=50){el(s,"line",{x1:L,x2:W-R,y1:Y(v),y2:Y(v),stroke:v?"var(--grid)":"var(--axis)"});el(s,"text",{x:L-7,y:Y(v)+4,"text-anchor":"end"},v)}
+ for(let t=a;t<=end;t+=DAY){const d=new Date(t);if(d.getUTCDate()===1)el(s,"text",{x:X(t),y:H-6},MON[d.getUTCMonth()])}
+ const runs=ps=>ps.reduce((o,p)=>{const r=o.at(-1);r&&utc(p[0])-utc(r.at(-1)[0])===DAY?r.push(p):o.push([p]);return o},[]);
+ runs(fc).forEach(r=>{if(r.length>1){el(s,"path",{d:"M"+r.map(p=>at(p,3)).join("L")+"L"+r.slice().reverse().map(p=>at(p,2)).join("L")+"Z",fill:"var(--band)"});el(s,"path",{d:"M"+r.map(p=>at(p,1)).join("L"),fill:"none",stroke:"var(--s1)","stroke-width":2,"stroke-linejoin":"round"})}
+  else{const p=r[0],x=X(utc(p[0]));el(s,"line",{x1:x,x2:x,y1:Y(p[2]),y2:Y(p[3]),stroke:"var(--s1)","stroke-width":2,opacity:.45});el(s,"circle",{cx:x,cy:Y(p[1]),r:4.5,fill:"var(--s1)",stroke:"var(--card)","stroke-width":2})}});
+ runs(act).forEach(r=>el(s,"path",{d:"M"+r.map(p=>at(p,1)).join("L"),fill:"none",stroke:"var(--ink)","stroke-width":2,"stroke-linejoin":"round"}));
+ const A=new Map(act),F=new Map(fc.map(p=>[p[0],p])),x=el(s,"line",{y1:T,y2:H-B,stroke:"var(--axis)",opacity:0}),o=el(s,"rect",{x:L,y:T,width:W-L-R,height:H-T-B,fill:"transparent"});
+ o.addEventListener("pointermove",e=>{const r=s.getBoundingClientRect(),t=a+Math.round((((e.clientX-r.left)/r.width*W-L)/(W-L-R))*(end-a)/DAY)*DAY,k=new Date(t).toISOString().slice(0,10),f=F.get(k);x.setAttribute("x1",X(t));x.setAttribute("x2",X(t));x.setAttribute("opacity",1);show(e,`${k}\nEstimate ${A.get(k)??"not in yet"}`+(f?`\nForecast ${f[1]} (${f[2]}–${f[3]})\n${f[4]==="issued"?"Issued the evening before":"Replayed with data 5 days old"}`:""))});
+ o.addEventListener("pointerleave",()=>{hide();x.setAttribute("opacity",0)});
+
+ $("liven").textContent=`The model learned from the reference monitor only. Here it is replayed on ${V.scores[0].days} days after that monitor stopped. Mean error in µg/m³, by the age of the newest reading.`;
+ const G=V.scores,w=480,h=236,g=svg("livegap",w,h,"Mean error by age of the newest reading, model and two simple rules"),gx=i=>44+i*(w-190)/6,gy=v=>h-40-v/20*(h-58);
+ [0,5,10,15,20].forEach(v=>{el(g,"line",{x1:36,x2:w-138,y1:gy(v),y2:gy(v),stroke:v?"var(--grid)":"var(--axis)"});el(g,"text",{x:28,y:gy(v)+4,"text-anchor":"end"},v)});
+ [["mae_model","This model","var(--s1)"],["mae_month_average","Average for the month","var(--s3)"],["mae_same_as_last_reading","Same as last reading","var(--s2)"]].forEach(([k,n,c])=>{el(g,"path",{d:"M"+G.map((r,i)=>gx(i)+" "+gy(r[k])).join("L"),fill:"none",stroke:c,"stroke-width":2});G.forEach((r,i)=>el(g,"circle",{cx:gx(i),cy:gy(r[k]),r:4,fill:c}));el(g,"text",{x:gx(6)+10,y:gy(G[6][k])+4,class:"strong"},n)});
+ G.forEach((r,i)=>{el(g,"text",{x:gx(i),y:h-22,"text-anchor":"middle"},r.gap_days);hover(el(g,"rect",{x:gx(i)-20,y:0,width:40,height:h-30,fill:"transparent"}),`Newest reading ${r.gap_days} day${r.gap_days>1?"s":""} before\nModel ${r.mae_model.toFixed(1)}\nMonth average ${r.mae_month_average.toFixed(1)}\nSame as last ${r.mae_same_as_last_reading.toFixed(1)}`)});
+ el(g,"text",{x:(gx(0)+gx(6))/2,y:h-4,"text-anchor":"middle"},"Days between the newest reading and the forecast day");
+ table("livetable",["Days","Model","Month average","Same as last","Gain over the better one"],G.map(r=>[r.gap_days,r.mae_model.toFixed(1),r.mae_month_average.toFixed(1),r.mae_same_as_last_reading.toFixed(1),`${pct(r.gain)} (${pct(r.gain_lo95)} to ${pct(r.gain_hi95)})`]));
+ const sc=V.issued.filter(p=>p[4]!=null),mae=i=>(sc.reduce((t,p)=>t+Math.abs(p[i]-p[4]),0)/sc.length).toFixed(1);
+ if(sc.length){const p=document.createElement("p");p.textContent=`${sc.length} scored. Mean error ${mae(1)}, against ${mae(9)} for the month average and ${mae(8)} for the last reading. ${sc.filter(p=>p[4]>=p[2]&&p[4]<=p[3]).length} of ${sc.length} fell inside the 80% interval.`;$("issued").append(p)}
+ V.issued.length?table("issued",["Day","Forecast","80% interval","Actual"],V.issued.slice(-10).reverse().map(p=>[p[0],Math.round(p[1]),`${Math.round(p[2])}–${Math.round(p[3])}`,p[4]==null?"waiting":Math.round(p[4])])):$("issued").append("None yet.");
+}
 
 { // calendar: 7 weekday rows inside each year band
  const years=[...new Set(D.daily.map(d=>+d[0].slice(0,4)))],c=15,W=46+54*c+4,bh=7*8+10,s=svg("cal",W,18+years.length*bh,"Calendar heatmap of daily PM2.5 by year"),map=new Map(D.daily);

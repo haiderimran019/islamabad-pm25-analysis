@@ -16,13 +16,14 @@ Models
 
 Input : data/processed/pm25_8634_hourly.parquet
 Output: reports/tables/forecast_*.csv, reports/figures/04-05_*.png
-Usage : .venv/bin/python src/predict_next_day.py
+Usage : uv run src/predict_next_day.py
 """
 from __future__ import annotations
 
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402

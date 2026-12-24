@@ -1,0 +1,52 @@
+# Every evening: load new sensor files, issue tomorrow's forecast, publish the dashboard.
+# The running data lives on the `live` branch, so daily commits stay out of the history of main.
+name: Daily forecast
+on:
+  schedule:
+    - cron: "30 14 * * *"        # 19:30 in Islamabad
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: daily-forecast
+  cancel-in-progress: false
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --no-dev
+      - run: uv run --no-dev src/build_warehouse.py
+      - name: Fetch the running state, or start it from the seed
+        run: |
+          if git fetch --depth 1 origin live:refs/remotes/origin/live; then
+            git worktree add -B live state origin/live
+          else
+            git worktree add --orphan -B live state
+            cp data/live/sensor_daily.csv state/
+          fi
+      - name: Load new readings and issue tomorrow's forecast
+        # A source being down must not block publishing a code change, but it should fail the daily run.
+        continue-on-error: ${{ github.event_name == 'push' }}
+        run: uv run --no-dev src/live.py update --state state
+      - name: Save the state
+        working-directory: state
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Readings and forecast, $(date -u +%F)"
+          git push -q origin live
+      - run: uv run --no-dev src/build_dashboard.py --state state
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: site}
+      - id: deployment
+        uses: actions/deploy-pages@v5
