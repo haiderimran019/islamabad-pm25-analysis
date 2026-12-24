@@ -3,7 +3,7 @@
 Reads the warehouse and the backtest tables, so every number on the page comes from the pipeline.
 
 Output: site/index.html
-Usage : uv run src/build_dashboard.py [--state data/live]
+Usage : uv run src/build_dashboard.py [--state state]
 """
 from __future__ import annotations
 
@@ -66,11 +66,12 @@ def collect(state: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--state", type=Path, default=live.STATE)
+    ap.add_argument("--state", type=Path, default=live.STATE if live.STATE.exists() else live.SEED)
     state = ap.parse_args().state
-    html = (ROOT / "site" / "template.html").read_text()
+    html = (ROOT / "src" / "dashboard.html").read_text()
     data = json.dumps(collect(state), separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     out = ROOT / "site" / "index.html"
+    out.parent.mkdir(exist_ok=True)
     out.write_text(html.replace("/*DATA*/null", data))
     print(f"Wrote {out.relative_to(ROOT)} ({out.stat().st_size / 1024:.0f} KB)")
 

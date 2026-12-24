@@ -12,6 +12,12 @@ data/raw/
 *.duckdb
 *.duckdb.wal
 
+# Built page and data feed (rebuild with src/build_dashboard.py; the daily job publishes them)
+site/
+
+# Running copy of the live data on your machine (the daily job keeps its own on the live branch)
+state/
+
 # Intermediate files for the PDF build
 reports/pdf_build/
 
