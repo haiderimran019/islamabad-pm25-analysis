@@ -6,10 +6,15 @@ Usage : uv run src/plot_backtest.py
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import duckdb
 import pandas as pd
 
-from predict_next_day import AXIS, BLUE, FIG, GRID, INK, INK2, ROOT, TAB, plt, style
+from charts import AXIS, BLUE, GRID, INK, INK2, plt, style
+
+ROOT = Path(__file__).resolve().parent.parent
+TAB, FIG = ROOT / "reports" / "tables", ROOT / "reports" / "figures"
 
 NAMES = {"ridge_pm": "PM2.5 history only", "ridge_weather": "+ airport weather today",
          "ridge_gfs": "+ weather forecast for tomorrow", "ridge_ceiling": "Ceiling: tomorrow's real weather"}

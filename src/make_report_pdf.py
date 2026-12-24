@@ -10,19 +10,14 @@ Usage : uv run src/make_report_pdf.py
 from __future__ import annotations
 
 import subprocess
-import sys
 from datetime import date
 from pathlib import Path
 
-import matplotlib
+import numpy as np
+import pandas as pd
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analysis_when_worst import load  # noqa: E402
+from analysis_when_worst import load
+from charts import AXIS, BLUE, GRID, INK, INK2, ORANGE, SEQ, matplotlib, plt
 
 ROOT = Path(__file__).resolve().parent.parent
 TAB = ROOT / "reports" / "tables"
@@ -30,10 +25,7 @@ BUILD = ROOT / "reports" / "pdf_build"
 OUT = ROOT / "reports" / "Islamabad_PM25_Report.pdf"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-# Palette (dataviz reference palette) + page accents
-BLUE, ORANGE = "#257de0", "#f47230"
-NAVY, INK, INK2, GRID, AXIS, LIGHT = "#0e3d7e", "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#cfcfcf"
-SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+NAVY, LIGHT = "#0e3d7e", "#cfcfcf"             # page accents
 BOUNDS = [0, 25, 40, 55, 75, 100, 130, 500]
 FONT = "Avenir Next"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -98,8 +90,6 @@ def chart_clock(h: pd.DataFrame) -> str:
            edgecolor="white", linewidth=1.6)
     for hr, lab in ((0, "midnight"), (6, "6 am"), (12, "noon"), (18, "6 pm")):
         ax.text(hr * width, 1.13, lab, ha="center", va="center", fontsize=8, color=INK2)
-    ax.text(0, 0, "", ha="center")
-    ax.annotate("", xy=(0, 0))
     ax.set_ylim(0, 1.2)
     ax.set_axis_off()
     fig.text(0.5, 0.5, "24 h", ha="center", va="center", fontsize=10, color=INK, fontweight="bold")
@@ -465,7 +455,7 @@ def build_html(v: dict, ch: dict) -> str:
 </body></html>"""
 
 
-def gather_values(h: pd.DataFrame, d: pd.DataFrame) -> dict:
+def gather_values(h: pd.DataFrame, d: pd.DataFrame) -> tuple:
     mon = pd.read_csv(TAB / "by_month.csv", index_col=0)
     w = pd.read_csv(TAB / "by_winter.csv", index_col=0)
     worst = pd.read_csv(TAB / "worst_days.csv")
