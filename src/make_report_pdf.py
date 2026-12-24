@@ -287,9 +287,9 @@ def build_html(v: dict, ch: dict) -> str:
     <div class="stat"><div class="circle c-orange"><div class="num">{v['dec']:.0f}</div>
       <div class="unit">µg/m³</div></div><div class="lab">Average PM2.5 in <b>December</b>, the worst month</div></div>
     <div class="stat"><div class="circle c-navy"><div class="num">{v['dec']/15:.0f}×</div>
-      <div class="unit">WHO safe level</div></div><div class="lab">How far December air is above the <b>WHO guideline</b></div></div>
+      <div class="unit">WHO guideline</div></div><div class="lab">How far December air is above the <b>WHO daily guideline</b></div></div>
     <div class="stat"><div class="circle c-blue"><div class="num">{v['pct15']:.0f}%</div>
-      <div class="unit">of days</div></div><div class="lab">Days <b>above the WHO safe level</b>, all year round</div></div>
+      <div class="unit">of days</div></div><div class="lab">Days <b>above the WHO guideline</b>, all year round</div></div>
     <div class="stat"><div class="circle c-orange"><div class="num">7 pm</div>
       <div class="unit">daily peak</div></div><div class="lab">Worst hour of the day; in winter also <b>8 am</b></div></div>
   </div>
@@ -301,10 +301,11 @@ def build_html(v: dict, ch: dict) -> str:
         150 µg/m³ fell in November–January.</li>
       <li><b>Worst at rush hours:</b> pollution peaks around 7 pm, and on winter mornings around 8 am.
         Weekends are no cleaner than weekdays.</li>
-      <li><b>Unhealthy almost every day:</b> {v['pct15']:.0f}% of days exceed the WHO safe level and
-        {v['pct35']:.0f}% exceed the stricter US standard of 35.</li>
+      <li><b>Unhealthy almost every day:</b> {v['pct15']:.0f}% of days exceed the WHO guideline and
+        {v['pct35']:.0f}% exceed the looser US limit of 35.</li>
       <li><b>Next-day forecasting works roughly:</b> tomorrow can be predicted to about ±{v['mae']:.0f} µg/m³,
-        mostly because tomorrow resembles today. Spotting sudden spike days needs <b>weather data</b>.</li>
+        mostly because tomorrow resembles today. A later test found that adding a <b>weather forecast</b>
+        cuts the error by {v['gain_gfs']:.0f}% against "tomorrow = today".</li>
     </ul>
   </div>
   <div class="rule"></div>
@@ -333,19 +334,19 @@ def build_html(v: dict, ch: dict) -> str:
   <h1>Winter air is four times dirtier than August</h1>
   <p class="lede">Pollution climbs from October, peaks in December and January, and only falls back
     in March. The monsoon months of July and August are the cleanest, but even they stay above
-    the WHO safe level.</p>
+    the WHO guideline.</p>
   <div class="chart" style="margin-top:6mm"><img src="{ch['months']}"></div>
   <div class="caption">Average PM2.5 by month, all years combined (each year counted equally).
-    Orange = winter, November–February. Dashed line = WHO safe level (15 µg/m³).</div>
+    Orange = winter, November–February. Dashed line = WHO guideline (15 µg/m³).</div>
   <div class="row" style="margin-top:7mm">
     <div class="col card"><div class="num-big">{v['n150']}</div><h2 style="margin-top:2mm">very bad days</h2>
       <p>Days averaging above 150 µg/m³. Every one was in <b>Nov, Dec or Jan</b>:
       {v['n150_jan']} in January, {v['n150_dec']} in December, {v['n150_nov']} in November.</p></div>
     <div class="col card"><div class="num-big">{v['dec_pct75']:.0f}%</div><h2 style="margin-top:2mm">of December days</h2>
-      <p>are above 75 µg/m³, five times the WHO safe level. In July and August,
+      <p>are above 75 µg/m³, five times the WHO guideline. In July and August,
       almost none are.</p></div>
     <div class="col card"><div class="num-big" style="color:{BLUE}">{v['aug']:.0f}</div><h2 style="margin-top:2mm">cleanest month</h2>
-      <p>August's average, thanks to monsoon rain. Still {v['aug']/15:.1f}× the WHO safe level.</p></div>
+      <p>August's average, thanks to monsoon rain. Still {v['aug']/15:.1f}× the WHO guideline.</p></div>
   </div>
   <div class="rule"></div>
   <h2>What this means</h2>
@@ -444,7 +445,8 @@ def build_html(v: dict, ch: dict) -> str:
     <div class="col"><h2>Recommendations</h2><ul class="clean">
       <li>Focus warnings and planning on <b>Nov–Feb</b>, and on <b>7–9 am</b> and <b>6–10 pm</b>.</li>
       <li>For next-day warnings, use <b>"tomorrow = today"</b> for now.</li>
-      <li>Add <b>weather data</b> (wind, temperature, fog, rain) to catch spike days.</li></ul></div>
+      <li>Use a <b>weather forecast</b> too: over {v['gfs_days']} days it cut the error by {v['gain_gfs']:.0f}%. The live
+        forecast now does this.</li></ul></div>
     <div class="col"><h2>Keep in mind</h2><ul class="clean">
       <li>One monitor (the Diplomatic Enclave); busier areas may be worse.</li>
       <li>Some months have gaps; 2023 clock errors were found and corrected.</li>
@@ -472,6 +474,8 @@ def gather_values(h: pd.DataFrame, d: pd.DataFrame) -> tuple:
     big = d[d["mean"] > 150]
     s = scores[scores.subset == "all test days"].set_index("model")
     sw = scores[scores.subset == "winter test days"].set_index("model")
+    bt = pd.read_csv(TAB / "backtest_scores.csv")
+    gfs = bt[(bt.window == "GFS period") & (bt.subset == "all days") & (bt.model == "ridge_gfs")].iloc[0]
     recent = w.loc[["2022-23", "2023-24", "2024-25", "2025-26"], "mean"]
     v = {
         "hours": len(h), "days": len(d),
@@ -490,7 +494,7 @@ def gather_values(h: pd.DataFrame, d: pd.DataFrame) -> tuple:
         "worst": [{"date": pd.Timestamp(r["day"][:10]).strftime("%-d %B %Y"), "mean": r["mean"],
                    "x": r["mean"] / 15} for _, r in worst.head(5).iterrows()],
         "mae": s.loc["linear", "MAE"], "mae_w": sw.loc["linear", "MAE"],
-        "test_days": len(pred),
+        "test_days": len(pred), "gain_gfs": gfs["gain_vs_persistence"] * 100, "gfs_days": int(gfs["days"]),
         "hit150_p": bands.loc["persistence", "hit_rate_>150"] * 100,
         "hit150_l": bands.loc["linear", "hit_rate_>150"] * 100,
         "n150_test": int(bands.loc["persistence", "n_>150_actual"]),
