@@ -4,7 +4,9 @@
 name: Daily forecast
 on:
   schedule:
-    - cron: "30 14 * * *"        # 19:30 in Islamabad
+    # Two tries, because GitHub can delay or skip a scheduled run. A forecast is only written once per day.
+    - cron: "17 13 * * *"        # 18:17 in Islamabad
+    - cron: "47 15 * * *"        # 20:47 in Islamabad
   push:
     branches: [main]
   workflow_dispatch:
