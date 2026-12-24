@@ -1,4 +1,5 @@
-# Every evening: load new sensor files, issue tomorrow's forecast, publish the dashboard.
+# Every evening, and after every code change: load new sensor files, issue tomorrow's forecast if there
+# is none yet, and publish the site folder (the page, forecast.json and track_record.csv).
 # The running data lives on the `live` branch, so daily commits stay out of the history of main.
 name: Daily forecast
 on:

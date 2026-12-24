@@ -1,8 +1,10 @@
-"""Build the interactive dashboard: one HTML file with its data inside, no server and no libraries.
+"""Build the published site: the dashboard (one HTML file with its data inside, no server and no
+libraries) and the open data feed next to it.
 
 Reads the warehouse and the backtest tables, so every number on the page comes from the pipeline.
 
-Output: site/index.html
+Input : src/dashboard.html, data/warehouse.duckdb, reports/tables/*.csv, and the live state (state/ if it exists, else data/live)
+Output: site/index.html, site/forecast.json, site/track_record.csv
 Usage : uv run src/build_dashboard.py [--state state]
 """
 from __future__ import annotations
@@ -14,6 +16,8 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+import feed
+import guidance
 import live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,22 +28,34 @@ def rows(d: pd.DataFrame) -> list:
     return d.astype(object).where(d.notna(), None).values.tolist()
 
 
-def collect_live(state: Path) -> dict:
-    """Recent air from the calibrated sensors, the replay since February 2026 and every forecast issued."""
+def load_live(state: Path) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
+    """Estimates since the reference monitor stopped, how many sensors are behind each, and every forecast with its result."""
     ref, *_ = live.reference()
-    pm, _ = live.extended(ref, live.read_state(state / "sensor_daily.csv"))
-    pm = pm.round(1)
+    daily = live.read_state(state / "sensor_daily.csv")
+    pm, _ = live.extended(ref, daily)
+    pm = pm[pm.index > ref.index[-1]].round(1)
     log = pd.read_csv(state / "forecasts.csv") if (state / "forecasts.csv").exists() else pd.DataFrame(columns=live.LOG)
-    log["actual"] = log["target_day"].map(dict(zip(pm.index.strftime("%Y-%m-%d"), pm)))
+    return pm, live.pivot(daily).notna().sum(axis=1), feed.track_record(log, pm)
+
+
+def collect_live(pm: pd.Series, track: pd.DataFrame, hours: list) -> dict:
+    """Recent air, the replay since February 2026, every forecast issued, and what the newest one means."""
     rep = pd.read_csv(TAB / "live_replay_predictions.csv").query("gap_days == 5")
-    return {"recent": [[f"{d:%Y-%m-%d}", v] for d, v in pm[pm.index > ref.index[-1]].items()],
+    if track.empty:
+        day, shown = pm.index[-1], (pm.iloc[-1], None, None)
+    else:
+        last = track.iloc[-1]
+        day, shown = pd.Timestamp(last["target_day"]), (last["forecast"], last["lo80"], last["hi80"])
+    return {"recent": [[f"{d:%Y-%m-%d}", v] for d, v in pm.items()],
             "replay": rows(rep[["target_day", "model", "lo80", "hi80"]]),
-            "issued": rows(log[["target_day", "forecast", "lo80", "hi80", "actual", "last_data_day", "gap_days", "issued_at_utc", "same_as_last_reading", "month_average"]]),
+            "issued": rows(track[["target_day", "forecast", "lo80", "hi80", "sensor_estimate", "last_data_day",
+                                  "gap_days", "issued_at_utc", "same_as_last_reading", "month_average"]]),
+            "means": guidance.explain(*shown, hours, day.month),
             "scores": pd.read_csv(TAB / "live_replay_scores.csv").query("subset == 'all days'").to_dict("records"),
             "calibration": pd.read_csv(TAB / "live_calibration_error.csv").to_dict("records")[0]}
 
 
-def collect(state: Path) -> dict:
+def collect(pm: pd.Series, track: pd.DataFrame) -> dict:
     with duckdb.connect(str(ROOT / "data" / "warehouse.duckdb"), read_only=True) as con:
         daily = con.execute("""SELECT strftime(day, '%Y-%m-%d') AS d, round(pm_mean, 1) AS v
                                FROM mart.daily_air WHERE pm_mean IS NOT NULL ORDER BY day""").fetchall()
@@ -54,7 +70,7 @@ def collect(state: Path) -> dict:
     p = p[["target_day", *cols]].astype(object).where(lambda x: x.notna(), None)
     scores = pd.read_csv(TAB / "backtest_scores.csv")
     return {
-        "live": collect_live(state), "daily": daily, "hours": hours, "nHours": n_hours,
+        "live": collect_live(pm, track, hours), "daily": daily, "hours": hours, "nHours": n_hours,
         "wind": wind.to_dict("records"),
         "pred": p.values.tolist(),
         "scores": scores.to_dict("records"),
@@ -69,11 +85,14 @@ def main() -> None:
     ap.add_argument("--state", type=Path, default=live.STATE if live.STATE.exists() else live.SEED)
     state = ap.parse_args().state
     html = (ROOT / "src" / "dashboard.html").read_text()
-    data = json.dumps(collect(state), separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
+    pm, sensors, track = load_live(state)
+    data = json.dumps(collect(pm, track), separators=(",", ":"), allow_nan=False).replace("</", "<\\/")
     out = ROOT / "site" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html.replace("/*DATA*/null", data))
-    print(f"Wrote {out.relative_to(ROOT)} ({out.stat().st_size / 1024:.0f} KB)")
+    feed.write(out.parent, feed.forecast_feed(track, pm, sensors, pd.Timestamp.now(tz="UTC")), track)
+    for f in ("index.html", "forecast.json", "track_record.csv"):
+        print(f"Wrote site/{f} ({(out.parent / f).stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":

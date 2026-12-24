@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Islamabad PM2.5 dashboard</title>
-<meta name="description" content="Seven years of hourly PM2.5 in Islamabad, and a next-day forecast tested quarter by quarter.">
+<meta name="description" content="A daily PM2.5 forecast for Islamabad with its public track record, built on nearly seven years of hourly readings.">
+<link rel="alternate" type="application/json" title="Forecast data" href="forecast.json">
 <style>
 :root{color-scheme:light;--bg:#f7f7f5;--card:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--s1:#257de0;--s2:#f47230;--s3:#00b894;--band:#257de026;--empty:#efefef;
 --q0:#cce3fd;--q1:#9dc8f7;--q2:#6aabf1;--q3:#338ced;--q4:#2370cd;--q5:#1757ac;--q6:#0e3d7e}
@@ -19,12 +20,13 @@ section{background:var(--card);border:1px solid var(--grid);border-radius:12px;p
 .row{display:grid;grid-template-columns:1fr 1fr;gap:18px}.row section{min-width:0}@media(max-width:820px){.row{grid-template-columns:1fr;gap:0}}
 .plot{overflow-x:auto;margin-top:10px}svg{display:block;font:12px system-ui,-apple-system,"Segoe UI",sans-serif}svg text{fill:var(--ink2)}svg .strong{fill:var(--ink)}
 .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0;font-size:14px}select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--axis);border-radius:8px;padding:6px 10px}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);margin-top:8px}.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.legend i.sq{width:12px;height:12px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--ink2);margin-top:8px}.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.legend i.sq{width:12px;height:12px}.legend i.dash{height:0;border-top:2px dashed var(--ink);border-radius:0}
 table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:500}
 details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--ink2)}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:7px 10px;border-radius:8px;opacity:0;z-index:9;max-width:240px;white-space:pre-line}
 .now{display:grid;grid-template-columns:minmax(230px,1fr) 2.6fr;gap:24px;align-items:center}.now>div{min-width:0}@media(max-width:820px){.now{grid-template-columns:1fr}}
 .big{font-size:46px;line-height:1.1;letter-spacing:-.03em;font-weight:700;margin:6px 0 8px}.big small{font-size:16px;font-weight:400;letter-spacing:0;color:var(--ink2)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:28px}.split>div{min-width:0}@media(max-width:820px){.split{grid-template-columns:1fr;gap:18px}}h3{font-size:16px;line-height:1.3;margin:0}.files{margin:14px 0 0}
 footer{color:var(--ink2);font-size:14px;margin-top:24px}
 </style>
 </head>
@@ -32,15 +34,21 @@ footer{color:var(--ink2);font-size:14px;margin-top:24px}
 <main>
 <h1>Islamabad's air is worst in winter, and tomorrow's weather forecast helps predict it</h1>
 <p class="sub">Hourly PM2.5 from the city's one reference monitor, May 2019 to February 2026, joined with airport weather and archived weather forecasts. Since the monitor went silent, five calibrated low-cost sensors have carried a daily forecast. <a href="https://github.com/haiderimran019/islamabad-pm25-analysis">Code, SQL and method</a></p>
-<div class="kpis" id="kpis"></div>
-
 <section id="now" class="now"><div><h2 id="nowh"></h2><div class="big" id="nowv"></div><p class="sub" id="nowt"></p></div>
 <div><div class="legend"><span><i style="background:var(--ink)"></i>Sensor estimate</span><span><i style="background:var(--s1)"></i>Forecast</span><span><i class="sq" style="background:var(--band)"></i>80% interval</span></div><div class="plot" id="livefc"></div></div></section>
+
+<section class="split"><div><h2 id="meanh"></h2><p id="meanl"><b></b> <span></span></p><p id="meant"></p><p id="meana"></p>
+<p class="sub">Levels and advice: <a href="https://www.who.int/publications/i/item/9789240034228">WHO air quality guidelines, 2021</a> and <a href="https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication">WHO on personal protection</a>. This is general information, not medical advice.</p></div>
+<div><h3 id="hrsh"></h3><div class="legend"><span><i class="sq" style="background:var(--s3)"></i>Usually cleanest</span><span><i class="sq" style="background:var(--s2)"></i>Usually worst</span><span><i class="sq" style="background:var(--axis)"></i>Other hours</span><span><i class="dash"></i>WHO daily guideline</span></div><div class="plot" id="hrs"></div>
+<p class="sub">Average PM2.5 by hour, µg/m³, from the reference monitor, 2019 to 2026. It shows a usual day in this month, not a forecast for each hour. Times could be off by about an hour.</p></div></section>
+
+<div class="kpis" id="kpis"></div>
 
 <div class="row">
 <section><h2>Does it work on days it never saw?</h2><p class="sub" id="liven"></p><div class="plot" id="livegap"></div>
 <details><summary>Show as a table</summary><div id="livetable"></div></details></section>
-<section><h2>Forecasts issued so far</h2><p class="sub">Each is written once, the evening before, and never edited. The result is filled in when the sensor files arrive, about four days later.</p><div id="issued"></div></section>
+<section><h2>Forecasts issued so far</h2><p class="sub">Each is written once, before its day begins, and never edited. The job runs every evening, and also when the code changes. Results are filled in when the sensor files arrive, about four days later.</p><div id="issued"></div>
+<p class="sub files">Open data: <a href="forecast.json">forecast.json</a>, <a href="track_record.csv">track_record.csv</a> and a <a href="https://github.com/haiderimran019/islamabad-pm25-analysis/blob/main/docs/data_feed.md">guide to the fields</a></p></section>
 </div>
 
 <section><h2>Every day since 2019</h2><p class="sub">Daily mean PM2.5, µg/m³. Each column is one week, Monday at the top. Blank cells are days with fewer than 18 hours of data.</p>
@@ -61,7 +69,7 @@ footer{color:var(--ink2);font-size:14px;margin-top:24px}
 <section><h2>Worst hours by month</h2><p class="sub">Average PM2.5 by local hour. Winter evenings stand out.</p><div class="plot" id="hours"></div></section>
 <section><h2>Warning about days above 150</h2><p class="sub">Catching more bad days costs more false alarms. The model below is a real choice, not a free win.</p><div id="alerts"></div></section>
 </div>
-<footer>One monitor in the Diplomatic Enclave, so other parts of the city may differ. The airport is about 33 km away. Sensor estimates differ from the reference monitor by about 15 µg/m³ on a winter day averaging 101. Data: OpenAQ (US State Department monitor, AirGradient, Hawanama), Iowa Environmental Mesonet (METAR), Open-Meteo (GFS). Built by <a href="https://github.com/haiderimran019">Haider Imran</a>.</footer>
+<footer>One monitor in the Diplomatic Enclave, so other parts of the city may differ. The airport is about 33 km away. Sensor estimates differ from the reference monitor by about 15 µg/m³ on a winter day averaging 101. Data: <a href="https://openaq.org">OpenAQ</a> (US State Department monitor, AirGradient, Hawanama), <a href="https://mesonet.agron.iastate.edu/">Iowa Environmental Mesonet</a> (METAR), <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (GFS). Built by <a href="https://github.com/haiderimran019">Haider Imran</a>.</footer>
 </main><div id="tip" role="status"></div>
 <script>
 const D=/*DATA*/null;
@@ -81,11 +89,17 @@ const gfs=S("GFS period","all days","ridge_gfs"),al=D.alerts[2];
 
 { // live forecast. Replay = the same model run on past days with data 5 days old; issued = logged in advance.
  const V=D.live,last=V.issued.at(-1),day=s=>new Date(utc(s)).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}),newest=V.recent.at(-1);
- const band=v=>v<=15?"Within the WHO daily guideline":v<=35?"Above the WHO guideline of 15":v<=75?"About "+Math.round(v/15)+" times the WHO guideline":v<=150?"Unhealthy: about "+Math.round(v/15)+" times the WHO guideline":"Very unhealthy: "+Math.round(v/15)+" times the WHO guideline";
- const old=last&&utc(last[0])+DAY<Date.now();
+ const old=last&&utc(last[0])+19*36e5<Date.now(),M=V.means; // a day in Islamabad ends at 19:00 UTC
  if(last){$("nowh").textContent=(old?"Last forecast, for ":"Forecast for ")+day(last[0]);$("nowv").innerHTML=`${Math.round(last[1])} <small>µg/m³ PM2.5</small>`;
-  $("nowt").textContent=`${band(last[1])}. The real value should fall between ${Math.round(last[2])} and ${Math.round(last[3])} about 8 times in 10. Newest sensor reading: ${day(last[5])}.`+(old?" The daily job has not issued a newer one.":"")}
- else{$("nowh").textContent="Latest sensor estimate, "+day(newest[0]);$("nowv").innerHTML=`${Math.round(newest[1])} <small>µg/m³ PM2.5</small>`;$("nowt").textContent=band(newest[1])+". The daily job has not issued a forecast yet."}
+  $("nowt").textContent=`The real value should fall between ${Math.round(last[2])} and ${Math.round(last[3])} about 8 times in 10. Newest sensor reading: ${day(last[5])}.`+(old?" The daily job has not issued a newer one.":"")}
+ else{$("nowh").textContent="Latest sensor estimate, "+day(newest[0]);$("nowv").innerHTML=`${Math.round(newest[1])} <small>µg/m³ PM2.5</small>`;$("nowt").textContent="The daily job has not issued a forecast yet."}
+ $("meanh").textContent=last?(old?"What the last forecast meant, ":"What this means for ")+day(last[0]):"What the latest estimate means";
+ $("meanl").firstChild.textContent=M.level+".";$("meanl").lastChild.textContent=M.detail;$("meant").textContent=M.hours_text;$("meana").textContent=M.advice;$("hrsh").textContent="A usual day in "+M.month;
+ {const W=480,H=230,s=svg("hrs",W,H,"Average PM2.5 by hour of day in "+M.month+". "+M.hours_text),step=Math.max(...M.hours)>100?50:Math.max(...M.hours)>40?25:15,top=Math.ceil(Math.max(...M.hours,M.guideline)/step)*step,Y=v=>H-26-v/top*(H-40),X=h=>34+h*18.4,has=(a,h)=>(h-a+24)%24<M.block;
+  for(let v=0;v<=top;v+=step){el(s,"line",{x1:34,x2:W-4,y1:Y(v),y2:Y(v),stroke:v?"var(--grid)":"var(--axis)"});el(s,"text",{x:26,y:Y(v)+4,"text-anchor":"end"},v)}
+  M.hours.forEach((v,h)=>{const c=has(M.worst,h)?"var(--s2)":has(M.cleanest,h)||has(M.daytime,h)?"var(--s3)":"var(--axis)";el(s,"rect",{x:X(h)+1,y:Y(v),width:16,height:Y(0)-Y(v),rx:2,fill:c});hover(el(s,"rect",{x:X(h),y:0,width:18.4,height:H-26,fill:"transparent"}),`${String(h).padStart(2,"0")}:00 to ${String((h+1)%24).padStart(2,"0")}:00\n${v} µg/m³ on average`)});
+  el(s,"line",{x1:34,x2:W-4,y1:Y(M.guideline),y2:Y(M.guideline),stroke:"var(--ink)","stroke-dasharray":"4 3"});
+  [[0,"midnight"],[6,"6 am"],[12,"noon"],[18,"6 pm"]].forEach(([h,t])=>el(s,"text",{x:X(h)+(h?9:0),y:H-8,"text-anchor":h?"middle":"start"},t))}
  const end=utc((last||newest)[0]),a=end-75*DAY,W=700,H=250,L=36,R=10,T=10,B=24,s=svg("livefc",W,H,"Sensor estimates and forecasts, last 75 days"),done=new Set(V.issued.map(p=>p[0]));
  const act=V.recent.filter(p=>utc(p[0])>=a),fc=[...V.replay.filter(p=>!done.has(p[0])).map(p=>[...p,"replay"]),...V.issued.map(p=>[...p.slice(0,4),"issued"])].filter(p=>utc(p[0])>=a).sort((x,y)=>x[0]<y[0]?-1:1);
  const top=Math.ceil(Math.max(...act.map(p=>p[1]),...fc.map(p=>p[3]))/50)*50,X=t=>L+(t-a)/(end-a)*(W-L-R),Y=v=>H-B-v/top*(H-B-T),at=(p,i)=>X(utc(p[0])).toFixed(1)+" "+Y(p[i]).toFixed(1);
@@ -96,8 +110,10 @@ const gfs=S("GFS period","all days","ridge_gfs"),al=D.alerts[2];
   else{const p=r[0],x=X(utc(p[0]));el(s,"line",{x1:x,x2:x,y1:Y(p[2]),y2:Y(p[3]),stroke:"var(--s1)","stroke-width":2,opacity:.45});el(s,"circle",{cx:x,cy:Y(p[1]),r:4.5,fill:"var(--s1)",stroke:"var(--card)","stroke-width":2})}});
  runs(act).forEach(r=>el(s,"path",{d:"M"+r.map(p=>at(p,1)).join("L"),fill:"none",stroke:"var(--ink)","stroke-width":2,"stroke-linejoin":"round"}));
  const A=new Map(act),F=new Map(fc.map(p=>[p[0],p])),x=el(s,"line",{y1:T,y2:H-B,stroke:"var(--axis)",opacity:0}),o=el(s,"rect",{x:L,y:T,width:W-L-R,height:H-T-B,fill:"transparent"});
- o.addEventListener("pointermove",e=>{const r=s.getBoundingClientRect(),t=a+Math.round((((e.clientX-r.left)/r.width*W-L)/(W-L-R))*(end-a)/DAY)*DAY,k=new Date(t).toISOString().slice(0,10),f=F.get(k);x.setAttribute("x1",X(t));x.setAttribute("x2",X(t));x.setAttribute("opacity",1);show(e,`${k}\nEstimate ${A.get(k)??"not in yet"}`+(f?`\nForecast ${f[1]} (${f[2]}–${f[3]})\n${f[4]==="issued"?"Issued the evening before":"Replayed with data 5 days old"}`:""))});
+ o.addEventListener("pointermove",e=>{const r=s.getBoundingClientRect(),t=a+Math.round((((e.clientX-r.left)/r.width*W-L)/(W-L-R))*(end-a)/DAY)*DAY,k=new Date(t).toISOString().slice(0,10),f=F.get(k);x.setAttribute("x1",X(t));x.setAttribute("x2",X(t));x.setAttribute("opacity",1);show(e,`${k}\nEstimate ${A.get(k)??"not in yet"}`+(f?`\nForecast ${f[1]} (${f[2]}–${f[3]})\n${f[4]==="issued"?"Issued before the day began":"Replayed with data 5 days old"}`:""))});
  o.addEventListener("pointerleave",()=>{hide();x.setAttribute("opacity",0)});
+
+ $("livefc").scrollLeft=W; // on a phone the chart scrolls: start at the forecast, not 75 days ago
 
  $("liven").textContent=`The model learned from the reference monitor only. Here it is replayed on ${V.scores[0].days} days after that monitor stopped. Mean error in µg/m³, by the age of the newest reading.`;
  const G=V.scores,w=480,h=236,g=svg("livegap",w,h,"Mean error by age of the newest reading, model and two simple rules"),gx=i=>44+i*(w-190)/6,gy=v=>h-40-v/20*(h-58);
@@ -108,7 +124,7 @@ const gfs=S("GFS period","all days","ridge_gfs"),al=D.alerts[2];
  table("livetable",["Days","Model","Month average","Same as last","Gain over the better one"],G.map(r=>[r.gap_days,r.mae_model.toFixed(1),r.mae_month_average.toFixed(1),r.mae_same_as_last_reading.toFixed(1),`${pct(r.gain)} (${pct(r.gain_lo95)} to ${pct(r.gain_hi95)})`]));
  const sc=V.issued.filter(p=>p[4]!=null),mae=i=>(sc.reduce((t,p)=>t+Math.abs(p[i]-p[4]),0)/sc.length).toFixed(1);
  if(sc.length){const p=document.createElement("p");p.textContent=`${sc.length} scored. Mean error ${mae(1)}, against ${mae(9)} for the month average and ${mae(8)} for the last reading. ${sc.filter(p=>p[4]>=p[2]&&p[4]<=p[3]).length} of ${sc.length} fell inside the 80% interval.`;$("issued").append(p)}
- V.issued.length?table("issued",["Day","Forecast","80% interval","Actual"],V.issued.slice(-10).reverse().map(p=>[p[0],Math.round(p[1]),`${Math.round(p[2])}–${Math.round(p[3])}`,p[4]==null?"waiting":Math.round(p[4])])):$("issued").append("None yet.");
+ V.issued.length?table("issued",["Day","Forecast","80% interval","Sensor estimate"],V.issued.slice(-10).reverse().map(p=>[p[0],Math.round(p[1]),`${Math.round(p[2])}–${Math.round(p[3])}`,p[4]==null?"waiting":Math.round(p[4])])):$("issued").append("None yet.");
 }
 
 { // calendar: 7 weekday rows inside each year band
