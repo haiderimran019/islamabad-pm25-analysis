@@ -15,8 +15,10 @@ Rules the daily job keeps:
   * The archive runs about 4 days behind, so tomorrow is usually 5 days after the newest reading. The
     model is fitted for that exact gap and the page says how old the data is. Past 7 days the job fails.
 
-State  : sensor_daily.csv and forecasts.csv. The running copy is on the `live` branch; data/live is the seed.
-Usage  : uv run src/live.py update [--state data/live]
+State  : sensor_daily.csv and forecasts.csv. The published copy is on the `live` branch. On your own machine
+         it is state/, started from the seed in data/live. The seed never changes, so the replay and the
+         tests always give the same answer.
+Usage  : uv run src/live.py update [--state state]
          uv run src/live.py replay
 """
 from __future__ import annotations
@@ -25,7 +27,7 @@ import argparse
 import io
 import json
 import re
-import sys
+import shutil
 import time
 import urllib.parse
 import urllib.request
@@ -42,7 +44,7 @@ from sklearn.preprocessing import StandardScaler
 import backtest_weather as bt
 
 ROOT = Path(__file__).resolve().parent.parent
-STATE, TAB = ROOT / "data" / "live", ROOT / "reports" / "tables"
+SEED, STATE, TAB = ROOT / "data" / "live", ROOT / "state", ROOT / "reports" / "tables"
 ARCHIVE = "https://openaq-data-archive.s3.amazonaws.com"
 FORECAST, PREVIOUS = "https://api.open-meteo.com/v1/forecast", "https://previous-runs-api.open-meteo.com/v1/forecast"
 LAT, LON, TZ = 33.7233, 73.1183, "Asia/Karachi"
@@ -264,6 +266,8 @@ def issue(log: pd.DataFrame, pm: pd.Series, ref, obs, gfs, tomorrow: pd.DataFram
 
 def update(state: Path) -> None:
     state.mkdir(parents=True, exist_ok=True)
+    if not (state / "sensor_daily.csv").exists():
+        shutil.copy(SEED / "sensor_daily.csv", state)
     now = pd.Timestamp.now(tz="UTC")
     daily = load_new(read_state(state / "sensor_daily.csv"), now.tz_localize(None))
     daily.to_csv(state / "sensor_daily.csv", index=False)
@@ -273,9 +277,9 @@ def update(state: Path) -> None:
     issue(log, pm, ref, obs, gfs, open_meteo(FORECAST, forecast_days=3), now).to_csv(state / "forecasts.csv", index=False)
 
 
-def replay(state: Path) -> None:
+def replay() -> None:
     ref, obs, gfs = reference()
-    daily = read_state(state / "sensor_daily.csv")
+    daily = read_state(SEED / "sensor_daily.csv")
     pm, cal = extended(ref, daily)
     err = calibration_error(pivot(daily), ref)
     cal.table.round(3).to_csv(TAB / "live_calibration.csv", index=False)
@@ -283,7 +287,7 @@ def replay(state: Path) -> None:
     print(cal.table.round(2).to_string(index=False), f"\nLeft-out weeks: {({k: round(float(v), 2) for k, v in err.items()})}")
 
     start = ref.index[-1] + pd.Timedelta(days=1)
-    saved = STATE / "gfs_day_ahead.csv"                # kept so the replay runs offline and gives the same answer
+    saved = SEED / "gfs_day_ahead.csv"                # kept so the replay runs offline and gives the same answer
     if not saved.exists():
         open_meteo(PREVIOUS, "_previous_day1", start_date=f"{start - pd.Timedelta(days=1):%Y-%m-%d}", end_date=f"{pm.index[-1]:%Y-%m-%d}").round(3).to_csv(saved)
     fresh = pd.read_csv(saved, index_col="day", parse_dates=True)
@@ -317,6 +321,6 @@ def replay(state: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("job", choices=["update", "replay"])
-    ap.add_argument("--state", type=Path, default=STATE)
+    ap.add_argument("--state", type=Path, default=STATE, help="used by update only")
     a = ap.parse_args()
-    sys.exit({"update": update, "replay": replay}[a.job](a.state))
+    update(a.state) if a.job == "update" else replay()

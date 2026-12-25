@@ -25,14 +25,11 @@ from __future__ import annotations
 
 import gzip
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from openaq_client import PROJECT_ROOT  # noqa: E402
+from openaq_client import PROJECT_ROOT
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "openaq"
 OUT_DIR = PROJECT_ROOT / "data" / "processed"

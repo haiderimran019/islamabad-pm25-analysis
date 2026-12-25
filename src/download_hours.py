@@ -14,11 +14,8 @@ from __future__ import annotations
 
 import gzip
 import json
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from openaq_client import PROJECT_ROOT, OpenAQClient, load_api_key  # noqa: E402
+from openaq_client import PROJECT_ROOT, OpenAQClient, load_api_key
 
 RAW_DIR = PROJECT_ROOT / "data" / "raw" / "openaq"
 PAGE_SIZE = 1000

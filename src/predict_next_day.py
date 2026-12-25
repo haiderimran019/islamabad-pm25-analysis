@@ -22,16 +22,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from sklearn.ensemble import HistGradientBoostingRegressor  # noqa: E402
-from sklearn.linear_model import Ridge  # noqa: E402
-from sklearn.pipeline import make_pipeline  # noqa: E402
-from sklearn.preprocessing import StandardScaler  # noqa: E402
+from charts import BLUE, INK, INK2, ORANGE, plt, style
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "processed" / "pm25_8634_hourly.parquet"
@@ -43,9 +41,6 @@ WINTER = [11, 12, 1, 2]
 BANDS = [0, 35, 75, 150, np.inf]
 BAND_NAMES = ["≤35", "35–75", "75–150", ">150"]
 SEED = 42
-
-BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
-INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 
 
 def daily_table() -> pd.DataFrame:
@@ -90,17 +85,6 @@ def metrics(y, p) -> dict:
     e = p - y
     return {"MAE": np.mean(np.abs(e)), "RMSE": np.sqrt(np.mean(e ** 2)),
             "bias": np.mean(e), "R2": 1 - np.sum(e ** 2) / np.sum((y - y.mean()) ** 2)}
-
-
-def style(ax, title, ylabel):
-    ax.set_title(title, loc="left", color=INK, fontsize=12, pad=12)
-    ax.set_ylabel(ylabel, color=INK2, fontsize=9)
-    ax.tick_params(colors=INK2, labelsize=9, length=0)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color(AXIS)
 
 
 def main() -> None:

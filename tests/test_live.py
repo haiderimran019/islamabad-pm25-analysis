@@ -22,7 +22,7 @@ def ref():
 
 @pytest.fixture(scope="module")
 def daily():
-    return live.read_state(live.STATE / "sensor_daily.csv")
+    return live.read_state(live.SEED / "sensor_daily.csv")
 
 
 def raw(day="2026-12-10", hours=24, sensor="6135304", value=50.0, **kw):

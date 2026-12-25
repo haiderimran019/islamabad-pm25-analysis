@@ -4,7 +4,7 @@ Two free sources, neither needs a key:
 
   1. Observations: routine METAR reports from Islamabad International Airport (OPIS),
      archived by the Iowa Environmental Mesonet (IEM). About one report every 30 minutes.
-     The airport is about 27 km south-west of the PM2.5 monitor.
+     The airport is about 33 km south-west of the PM2.5 monitor.
   2. Forecasts: what NOAA's GFS model predicted for each hour ONE DAY EARLIER, archived by
      Open-Meteo ("previous runs"). Wind and humidity are only archived from 2024, so this
      source is used for evaluation, not for training.

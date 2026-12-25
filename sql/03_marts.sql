@@ -100,9 +100,3 @@ FROM (SELECT a.pm_mean, w.wind_mean, ntile(4) OVER (ORDER BY w.wind_mean) AS q
       FROM mart.daily_air a JOIN mart.daily_weather w USING (day)
       WHERE a.is_winter AND a.pm_mean IS NOT NULL)
 GROUP BY q ORDER BY q;
-
-CREATE OR REPLACE VIEW mart.data_quality_monthly AS
-SELECT date_trunc('month', day) AS month, count(*) AS days,
-       count(*) FILTER (WHERE is_good_day) AS good_days,
-       round(sum(real_hours) / (24.0 * count(*)), 3) AS hour_coverage
-FROM mart.daily_air GROUP BY 1 ORDER BY 1;

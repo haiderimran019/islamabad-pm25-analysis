@@ -18,12 +18,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
+import numpy as np
+import pandas as pd
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+from charts import BLUE, INK, INK2, ORANGE, SEQ, matplotlib, plt, style
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "processed" / "pm25_8634_hourly.parquet"
@@ -36,11 +34,6 @@ WINTER = [11, 12, 1, 2]
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 THRESHOLDS = [15, 35, 75, 150]
-
-# Chart styling (dataviz reference palette, light mode, static PNG)
-BLUE, ORANGE = "#257de0", "#f47230"
-INK, INK2, GRID, AXIS, MUTED = "#191919", "#666666", "#e7e7e7", "#c2c2c2", "#b0b0b0"
-SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 
 
 def load() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -60,17 +53,6 @@ def load() -> tuple[pd.DataFrame, pd.DataFrame]:
     d["winter"] = np.where(d["month"].isin(WINTER),
                            np.where(d["month"] >= 11, d["year"], d["year"] - 1), -1)
     return h, d
-
-
-def style(ax, title, ylabel):
-    ax.set_title(title, loc="left", color=INK, fontsize=12, pad=12)
-    ax.set_ylabel(ylabel, color=INK2, fontsize=9)
-    ax.tick_params(colors=INK2, labelsize=9, length=0)
-    ax.grid(axis="y", color=GRID, linewidth=0.8)
-    ax.set_axisbelow(True)
-    for s in ("top", "right", "left"):
-        ax.spines[s].set_visible(False)
-    ax.spines["bottom"].set_color(AXIS)
 
 
 def main() -> None:
